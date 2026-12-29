@@ -1,0 +1,4 @@
+.connection-chip{display:flex;align-items:center;gap:6px;color:#91a0b5;font-size:9px;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:rgba(14,29,46,.65);white-space:nowrap}
+.connection-chip i{width:5px;height:5px;border-radius:50%;background:#8c9aab}
+.status-dot-muted{background:#e5b66e}
+@media(max-width:720px){.connection-chip{display:none}}
