@@ -37,18 +37,25 @@ fabricated answer. Keep credentials server-side and never commit `.env`.
 | `npm run dev` | Start the API and Vite development server |
 | `npm run build` | Typecheck and build the web application |
 | `npm run typecheck` | Typecheck server and web code |
-| `npm test` | Run focused API and persistence tests |
+| `npm test` | Run API, agent execution, migration, and persistence tests |
+| `npm run test:e2e` | Run browser and mobile-layout checks in Chromium |
 | `npm start` | Serve the built app and API |
 
-GitHub Actions runs the test suite and production build for pushes to `main` and pull
-requests.
+GitHub Actions runs API tests, Chromium browser checks, and the production build for
+pushes to `main` and pull requests. The browser suite uses an isolated in-memory
+database and does not need external API credentials.
 
 ## Current functionality and limits
 
 - Dashboard counts and task lists are read from SQLite.
 - Ten distinct, original Indian employee profiles are seeded in the employee registry.
-- Tasks can be created, assigned, and moved among tracked statuses.
-- Manager chat calls a configured AI provider only; provider credentials are not included.
+- Manual tasks can be created, assigned, and status-tracked; agent-mode tasks enter the
+  execution queue and are advanced only by the worker.
+- Ten role-specific agent handlers run through a SQLite-backed queue when a compatible
+  server-side AI provider is configured. Queue retries, execution logs, progress,
+  approvals, task results, and manager reports are persisted.
+- Manager chat and reports call a configured AI provider only; provider credentials
+  are not included. Agent execution is unavailable until provider settings are valid.
 - Browser speech recognition/speech synthesis are optional browser capabilities, not
   server-side voice services.
 - Social accounts are not connected. No OAuth, publishing, live analytics, media
@@ -56,6 +63,8 @@ requests.
   implemented in this milestone.
 - There is no user authentication yet; run this development milestone only in a
   trusted local environment.
+- Employee hand-offs are permission-filtered and approval-gated. Agents do not publish,
+  send messages, or modify social accounts.
 
 See [PLAN.md](PLAN.md) for milestones and explicit acceptance boundaries.
 

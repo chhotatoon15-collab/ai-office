@@ -34,23 +34,28 @@ present unavailable integrations or generated estimates as real work.
 6. **Agent orchestration and meetings** — provider-backed task execution, reports,
    meeting orchestration, voice adapters, and synchronized avatar states.
 7. **Operations and release** — workflow scheduling, observability, security review,
-   CI/E2E coverage, production database, deployment, and live verification.
+   production database, deployment, and live verification.
 
 ## Current milestone and boundaries
 
-Milestone 1 is the active scope for this implementation pass. Employee identities are
-an original registry, not evidence that agents have executed work. Tasks are persisted
-tracking records; changing a task status does not invoke an employee or external system.
-Manager chat requires a configured LLM provider. Social accounts remain disconnected
-until real OAuth credentials and callbacks are configured. Authentication, external
+Milestone 2 (agent execution foundation) is active. Ten distinct agent handlers use
+employee-specific instructions and run through a persistent queue with task claims,
+progress, bounded retries/timeouts, execution history, and approval-gated delegation.
+Ananya's chat and reports require a configured LLM provider and use persisted office
+records; no provider results are fabricated. Social accounts remain disconnected until
+real OAuth credentials and callbacks are configured. Authentication, external
 publishing, media analysis, generated thumbnails, lip-sync, and deployment are future
 milestones, not completed features.
 
 ## Acceptance checks for milestone 1
 
-- `npm test` covers employee seed/registry, task validation and persistence, dashboard
-  aggregation, and missing AI-provider behavior.
+- `npm test` covers the employee handlers, orchestration, API safeguards, SQLite
+  migrations/persistence, approval checks, and missing-provider behavior.
+- `npm run test:e2e` checks dashboard configuration state, disconnected social accounts,
+  employee directory/mobile overflow, task creation, and execution history in Chromium.
 - `npm run typecheck` passes for server and web code.
 - `npm run build` produces the web production bundle.
 - `npm run start` serves the UI and API; `/api/health` reports database connectivity.
 - Dashboard numbers come from SQLite; unconfigured AI and social connections are explicit.
+- Agent tasks require provider configuration; successful results, errors, retries, and
+  reports are persisted and observable through the task API.
