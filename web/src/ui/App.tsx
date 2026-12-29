@@ -9,12 +9,39 @@ import {
   type Task,
   type TaskLog,
 } from "../api.js";
+import { EmployeeAvatar } from "../components/Avatar.js";
+import { VirtualOfficePage } from "../pages/VirtualOfficePage.js";
+import { MeetingRoomPage } from "../pages/MeetingRoomPage.js";
+import { SocialAccountsPage } from "../pages/SocialAccountsPage.js";
+import { StudiosPage } from "../pages/StudiosPage.js";
+import { WorkflowPage } from "../pages/WorkflowPage.js";
+import { LibraryPage } from "../pages/LibraryPage.js";
+import { AnalyticsPage } from "../pages/AnalyticsPage.js";
+import { ConfigPage } from "../pages/ConfigPage.js";
 
-type Page = "dashboard" | "employees" | "tasks" | "social" | "settings";
+type Page =
+  | "dashboard"
+  | "office"
+  | "meetings"
+  | "employees"
+  | "tasks"
+  | "studios"
+  | "workflow"
+  | "library"
+  | "analytics"
+  | "social"
+  | "settings";
+
 const pageItems: Array<{ id: Page; label: string; icon: string }> = [
   { id: "dashboard", label: "Dashboard", icon: "⌂" },
+  { id: "office", label: "Virtual office", icon: "▦" },
+  { id: "meetings", label: "Meeting room", icon: "◎" },
   { id: "employees", label: "AI employees", icon: "✳" },
   { id: "tasks", label: "Tasks & approvals", icon: "✓" },
+  { id: "studios", label: "Content studios", icon: "✦" },
+  { id: "workflow", label: "Workflow", icon: "⇢" },
+  { id: "library", label: "Content library", icon: "▤" },
+  { id: "analytics", label: "Analytics", icon: "◿" },
   { id: "social", label: "Social accounts", icon: "◉" },
   { id: "settings", label: "Configuration", icon: "⚙" },
 ];
@@ -39,18 +66,19 @@ function formatDate(value: string) {
 
 export function App() {
   const [page, setPage] = useState<Page>("dashboard");
+  const [meetingSetup, setMeetingSetup] = useState<{ participantIds: string[]; type: "one_on_one" | "morning" | "group" } | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [, setIntegrations] = useState<Integration[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [activity, setActivity] = useState<TaskLog[]>([]);
   const [reports, setReports] = useState<ManagerReport[]>([]);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [taskLogs, setTaskLogs] = useState<TaskLog[]>([]);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
-  const [health, setHealth] = useState<{ ai: string; database: string } | null>(null);
+  const [health, setHealth] = useState<{ ai: string; database: string; aiProvider?: string; aiModel?: string | null; agentWorker?: string } | null>(null);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [reportError, setReportError] = useState("");
@@ -341,12 +369,25 @@ export function App() {
                 aiConfigured={health?.ai === "configured"} activity={activity} reports={reports}
                 reportError={reportError} reportBusy={reportBusy} onGenerateReport={generateReport}
                 onTaskDetails={openTaskDetails} />}
+              {page === "office" && <VirtualOfficePage employees={employees} tasks={tasks}
+                aiConfigured={health?.ai === "configured"}
+                onStartMeeting={(participantIds, type) => { setMeetingSetup({ participantIds, type }); setPage("meetings"); }}
+                onAssignTask={() => setShowTaskForm(true)} />}
+              {page === "meetings" && <MeetingRoomPage employees={employees}
+                aiConfigured={health?.ai === "configured"}
+                initialSetup={meetingSetup}
+                onClearInitialSetup={() => setMeetingSetup(null)}
+                onTasksChanged={() => { void refresh(); }} />}
               {page === "employees" && <EmployeesPage employees={employees} onNewTask={() => setShowTaskForm(true)} onSelect={setSelectedEmployee} />}
               {page === "tasks" && <TasksPage tasks={tasks} employees={employees} approvals={approvals} onNewTask={() => setShowTaskForm(true)}
                 onUpdate={updateStatus} onRetry={retryTask} onCancel={cancelTask} onDetails={openTaskDetails}
                 onDecision={resolveApproval} aiConfigured={health?.ai === "configured"} />}
-              {page === "social" && <SocialPage integrations={integrations} />}
-              {page === "settings" && <SettingsPage health={health} />}
+              {page === "studios" && <StudiosPage aiConfigured={health?.ai === "configured"} onTasksChanged={() => { void refresh(); }} />}
+              {page === "workflow" && <WorkflowPage />}
+              {page === "library" && <LibraryPage />}
+              {page === "analytics" && <AnalyticsPage />}
+              {page === "social" && <SocialAccountsPage />}
+              {page === "settings" && <ConfigPage health={health} />}
             </>
           )}
         </div>
@@ -498,8 +539,8 @@ function EmployeesPage({ employees, onNewTask, onSelect }: {
     <PageHeading eyebrow="MEET YOUR WORKFORCE" title="Good people, clear responsibilities."
       description="Ten original employee profiles with different roles, strengths, and language preferences."
       action={<button className="button button-primary" onClick={onNewTask}><span>＋</span> Assign a task</button>} />
-    <div className="employee-grid">{employees.map((employee, index) => <article className="employee-card" key={employee.id}>
-      <div className="employee-card-top"><div className={`avatar employee-avatar large avatar-color-${index % 5}`}>{initials(employee.name)}</div>
+    <div className="employee-grid">{employees.map((employee) => <article className="employee-card" key={employee.id}>
+      <div className="employee-card-top"><EmployeeAvatar employeeId={employee.id} name={employee.name} state={employee.state === "working" ? "working" : employee.state === "queued" ? "queued" : "idle"} size={50} />
         <span className={`work-indicator ${employee.state === "working" ? "busy" : ""}`}><i />{employee.state === "working" ? "Working" : employee.state === "queued" ? "Queued" : "Idle"}</span></div>
       <div className="employee-identity"><h2>{employee.name}</h2><span>{employee.role}</span></div>
       <p className="employee-personality">{employee.personality}.</p>
@@ -561,32 +602,6 @@ function TasksPage({ tasks, employees, approvals, onNewTask, onUpdate, onRetry, 
             </>}
           </div></td></tr>)}</tbody></table></div> : <EmptyState title={filter === "all" ? "No tasks yet." : `No ${taskStatusLabel[filter as Task["status"]]?.toLowerCase()} tasks.`}
         copy="Add a task to create a tracked record or queue it for an AI employee." />}
-    </section>
-  </>;
-}
-
-function SocialPage({ integrations }: { integrations: Integration[] }) {
-  return <>
-    <PageHeading eyebrow="OFFICIAL PLATFORM CONNECTIONS" title="Social accounts"
-      description="Connect through approved platform OAuth flows. No account is considered connected until an authorized flow confirms it." />
-    <div className="integration-grid">{integrations.map((integration) => <article className="integration-card" key={integration.id}>
-      <div className={`platform-symbol platform-${integration.id}`}>{integration.id === "youtube" ? "▶" : integration.id === "instagram" ? "◎" : "f"}</div>
-      <div className="integration-copy"><h2>{integration.name}</h2><p>Connection setup is not configured in this release.</p></div>
-      <span className="connection-state"><i /> Not connected</span>
-      <div className="integration-note">OAuth credentials and a registered callback URL are required before connecting accounts.</div>
-    </article>)}</div>
-  </>;
-}
-
-function SettingsPage({ health }: { health: { ai: string; database: string; aiProvider?: string; aiModel?: string | null; agentWorker?: string } | null }) {
-  return <>
-    <PageHeading eyebrow="WORKSPACE HEALTH" title="Configuration"
-      description="Provider credentials stay on the server. This page reports configuration state without exposing secret values." />
-    <section className="panel settings-panel"><div className="panel-heading"><div><div className="eyebrow">SERVICE STATUS</div><h2>Connected services</h2></div></div>
-      <div className="setting-row"><div><strong>Workspace database</strong><span>Persistent SQLite store for this instance</span></div><span className={`health-badge ${health?.database === "connected" ? "healthy" : "unhealthy"}`}><i />{health?.database ?? "unknown"}</span></div>
-      <div className="setting-row"><div><strong>AI provider</strong><span>{health?.aiProvider ?? "openai-compatible"} · {health?.aiModel ?? "model not selected"} · Worker: {health?.agentWorker ?? "unknown"}</span></div><span className={`health-badge ${health?.ai === "configured" ? "healthy" : health?.ai === "invalid_config" ? "unhealthy" : "unconfigured"}`}><i />{health?.ai === "configured" ? "Configured" : health?.ai === "invalid_config" ? "Invalid configuration" : "Not configured"}</span></div>
-      <div className="config-note"><b>To enable agent execution and manager chat</b><p>Set <code>AI_PROVIDER</code>, <code>AI_BASE_URL</code> when using a compatible endpoint, <code>AI_API_KEY</code>, and <code>AI_MODEL</code> in the server environment, then restart the API. Keys remain server-side; non-local endpoints require HTTPS.</p></div>
-      <div className="setting-row"><div><strong>Social platform OAuth</strong><span>YouTube, Facebook Pages, Instagram Professional</span></div><span className="health-badge unconfigured"><i />Not configured</span></div>
     </section>
   </>;
 }

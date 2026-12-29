@@ -35,3 +35,40 @@ test("manual tasks persist in the task list and expose their execution history",
   await expect(page.getByRole("dialog")).toContainText("MANUAL TASK RECORD");
   await expect(page.getByRole("dialog")).toContainText("EXECUTION HISTORY");
 });
+
+test("virtual office renders Ananya's cabin, meeting room, and 9 specialist desks", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Virtual office" }).click();
+  await expect(page.getByRole("heading", { name: "Virtual AI Office" })).toBeVisible();
+  await expect(page.locator(".desk-card")).toHaveCount(9);
+  await page.getByRole("button", { name: "Enter meeting room" }).click();
+  await expect(page.getByRole("heading", { name: "AI Meeting Room" })).toBeVisible();
+  await page.getByRole("button", { name: "Start live meeting →" }).click();
+  await expect(page.getByText("Live Transcript")).toBeVisible();
+});
+
+test("content studios, workflow pipeline, and honest analytics work end to end", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Content studios" }).click();
+  await expect(page.getByRole("heading", { name: "Content Studios" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Meera · SEO Studio" }).click();
+  await page.getByPlaceholder("35–70 chars recommended").fill("Complete YouTube SEO Tutorial in Hindi for Beginners");
+  await page.getByRole("button", { name: "Score metadata" }).click();
+  await expect(page.getByText("Search volume, competition, and live rankings are NEVER fabricated")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Rohan · Community Inbox" }).click();
+  await page.getByPlaceholder("Comment in English, Hindi, or Hinglish…").fill("Where is my refund? You cheated my UPI payment!");
+  await page.getByRole("button", { name: "Classify & draft reply" }).click();
+  await expect(page.getByText(/Human approval required \(financial\)/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Workflow" }).click();
+  await page.getByPlaceholder("Video or campaign title…").fill("E2E Launch Video");
+  await page.getByRole("button", { name: "Create pipeline →" }).click();
+  await expect(page.getByText("E2E Launch Video")).toBeVisible();
+  await expect(page.locator(".stage-card")).toHaveCount(10);
+
+  await page.getByRole("button", { name: "Analytics" }).click();
+  await expect(page.getByText("Unavailable").first()).toBeVisible();
+});
+

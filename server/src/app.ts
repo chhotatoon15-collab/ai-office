@@ -4,6 +4,10 @@ import { AIProvider, AIProviderError, ProviderNotConfiguredError, askManager } f
 import { getAgent } from "./agent-registry.js";
 import { AgentOrchestrator } from "./orchestrator.js";
 import { employees } from "./employees.js";
+import { registerExtendedRoutes } from "./routes.js";
+import { StorageManager, TokenCipher } from "./security.js";
+import { SocialService } from "./social.js";
+import { VoiceEngine } from "./voice.js";
 import { OfficeStore, type TaskExecutionMode, type TaskPriority, type TaskStatus } from "./store.js";
 
 const priorities = new Set<TaskPriority>(["low", "normal", "high", "urgent"]);
@@ -12,7 +16,7 @@ const statuses = new Set<TaskStatus>([
 ]);
 const executionModes = new Set<TaskExecutionMode>(["manual", "agent"]);
 const reportTypes = new Set(["daily", "morning", "evening"]);
-const maxBodyBytes = 1_000_000;
+const maxBodyBytes = 10_000_000;
 
 function bodyRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -27,9 +31,17 @@ export function createApp(options: {
   orchestrator?: AgentOrchestrator;
   agentMaxAttempts?: number;
   webDist?: string;
+  cipher?: TokenCipher;
+  storage?: StorageManager;
+  social?: SocialService;
+  voiceEngine?: VoiceEngine;
 }) {
   const app = express();
   const provider = options.provider ?? new AIProvider(options.ai ?? {});
+  const cipher = options.cipher ?? new TokenCipher(process.env.TOKEN_ENCRYPTION_KEY);
+  const storage = options.storage ?? new StorageManager(process.env.STORAGE_DIR);
+  const social = options.social ?? new SocialService({ db: options.store.db, cipher });
+  const voiceEngine = options.voiceEngine ?? new VoiceEngine();
   app.disable("x-powered-by");
   app.use(express.json({ limit: maxBodyBytes }));
 
@@ -42,6 +54,7 @@ export function createApp(options: {
         ai: provider.configurationStatus,
         aiProvider: provider.provider,
         aiModel: provider.model ?? null,
+        tokenEncryption: cipher.status,
         agentWorker: !options.orchestrator?.isRunning
           ? "stopped"
           : provider.isConfigured ? "running" : "waiting_for_provider",
@@ -63,17 +76,31 @@ export function createApp(options: {
     const sendTask = (task: unknown) => res.write(`event: task\ndata: ${JSON.stringify(task)}\n\n`);
     const sendLog = (log: unknown) => res.write(`event: task-log\ndata: ${JSON.stringify(log)}\n\n`);
     const sendReport = (report: unknown) => res.write(`event: report\ndata: ${JSON.stringify(report)}\n\n`);
+    const sendSocial = (data: unknown) => res.write(`event: social\ndata: ${JSON.stringify(data)}\n\n`);
+    const sendWorkflow = (data: unknown) => res.write(`event: workflow\ndata: ${JSON.stringify(data)}\n\n`);
+    const sendMeeting = (data: unknown) => res.write(`event: meeting\ndata: ${JSON.stringify(data)}\n\n`);
+    const sendMeetingMsg = (data: unknown) => res.write(`event: meeting-message\ndata: ${JSON.stringify(data)}\n\n`);
     options.store.events.on("task", sendTask);
     options.store.events.on("task-log", sendLog);
     options.store.events.on("report", sendReport);
+    options.store.events.on("social", sendSocial);
+    options.store.events.on("workflow", sendWorkflow);
+    options.store.events.on("meeting", sendMeeting);
+    options.store.events.on("meeting-message", sendMeetingMsg);
     const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 20_000);
     res.on("close", () => {
       clearInterval(heartbeat);
       options.store.events.off("task", sendTask);
       options.store.events.off("task-log", sendLog);
       options.store.events.off("report", sendReport);
+      options.store.events.off("social", sendSocial);
+      options.store.events.off("workflow", sendWorkflow);
+      options.store.events.off("meeting", sendMeeting);
+      options.store.events.off("meeting-message", sendMeetingMsg);
     });
   });
+
+  registerExtendedRoutes(app, { store: options.store, provider, cipher, storage, social, voiceEngine });
 
   app.get("/api/employees", (_req, res) => {
     res.json(options.store.listEmployees().map((employee) => {
@@ -316,11 +343,15 @@ Write a ${reportType} office report using only the verified task and employee da
   });
 
   app.get("/api/integrations", (_req, res) => {
-    res.json([
-      { id: "youtube", name: "YouTube", status: "not_configured", capabilities: [] },
-      { id: "facebook", name: "Facebook Pages", status: "not_configured", capabilities: [] },
-      { id: "instagram", name: "Instagram Professional", status: "not_configured", capabilities: [] },
-    ]);
+    res.json(social.getPlatformConfigs().map((p) => ({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+      capabilities: p.capabilities,
+      configured: p.configured,
+      requiredEnv: p.requiredEnv,
+      limitations: p.limitations,
+    })));
   });
 
   if (options.webDist) {

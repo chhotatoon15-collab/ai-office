@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { employees } from "./employees.js";
 import { agentRegistry } from "./agent-registry.js";
 import type { AgentResult } from "./agent-types.js";
+import { initExtendedSchema } from "./schema.js";
 
 export type TaskStatus =
   | "pending"
@@ -188,6 +189,7 @@ export class OfficeStore {
       );
     }
     this.seedAgentPermissions();
+    initExtendedSchema(this.db);
   }
 
   private migrateTaskColumns() {
@@ -708,6 +710,10 @@ export class OfficeStore {
         ) THEN 1 ELSE 0 END) AS busy
       FROM employees e
     `).get() as Record<string, number | null>;
+    const socialRow = this.db.prepare(`
+      SELECT COUNT(*) AS connected FROM social_accounts WHERE status = 'connected'
+    `).get() as { connected: number } | undefined;
+    const connectedSocial = Number(socialRow?.connected ?? 0);
     return {
       employees: Number(team.total ?? 0),
       busyEmployees: Number(team.busy ?? 0),
@@ -720,7 +726,7 @@ export class OfficeStore {
         queued: Number(counts.queued ?? 0),
         running: Number(counts.running ?? 0),
       },
-      socialAccounts: { connected: 0, status: "not_configured" },
+      socialAccounts: { connected: connectedSocial, status: connectedSocial > 0 ? "connected" : "not_configured" },
       recentTasks: this.listTasks(8),
     };
   }
