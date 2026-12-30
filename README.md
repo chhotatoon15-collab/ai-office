@@ -70,5 +70,7 @@ files are stored safely in `.data/storage`.
 
 - Live external social OAuth/publishing requires your own Google Cloud / Meta App credentials and approved app review permissions in `.env`.
 - Server-side TTS requires `TTS_OPENAI_API_KEY` or `ELEVENLABS_API_KEY`.
-- Production user authentication (multi-user login/sessions) is not yet enabled; run in a trusted environment or behind an authenticated reverse proxy.
+- Single-administrator login is enabled by setting `ADMIN_PASSWORD` (required for a non-local `HOST`). Without it the API is open on localhost. There are no multiple users or roles.
+- `npm run verify:step1` checks Ananya → Aditi/Meera against your configured AI provider (uses a temporary database and your API credits).
+- Publishing does not upload to any platform yet, and comment sync and meeting recording are not implemented.
 - See `.env.example` for all required environment variables.

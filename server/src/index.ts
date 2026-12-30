@@ -17,6 +17,11 @@ const webDist = resolve(process.env.WEB_DIST ?? "web/dist");
 const taskTimeoutMs = readPositiveInteger("AGENT_TASK_TIMEOUT_MS", 30_000);
 const pollIntervalMs = readPositiveInteger("AGENT_POLL_INTERVAL_MS", 500);
 const maxAttempts = readPositiveInteger("AGENT_MAX_ATTEMPTS", 3);
+const adminPassword = process.env.ADMIN_PASSWORD?.trim() || undefined;
+if (adminPassword && adminPassword.length < 12) throw new Error("ADMIN_PASSWORD must be at least 12 characters.");
+if (!adminPassword && !["127.0.0.1", "localhost", "::1"].includes(host)) {
+  throw new Error("Set ADMIN_PASSWORD before listening on a non-local HOST.");
+}
 const store = new OfficeStore(databasePath);
 const provider = new AIProvider({
   provider: process.env.AI_PROVIDER,
@@ -25,7 +30,15 @@ const provider = new AIProvider({
   model: process.env.AI_MODEL,
 });
 const orchestrator = new AgentOrchestrator(store, provider, { taskTimeoutMs, pollIntervalMs });
-const app = createApp({ store, provider, orchestrator, agentMaxAttempts: maxAttempts, webDist });
+const app = createApp({
+  store,
+  provider,
+  orchestrator,
+  agentMaxAttempts: maxAttempts,
+  webDist,
+  adminPassword,
+  secureCookies: process.env.PUBLIC_BASE_URL?.startsWith("https://") ?? false,
+});
 
 const server = app.listen(port, host, () => {
   console.log(`Aquantix AI Office API listening on http://${host}:${port}`);

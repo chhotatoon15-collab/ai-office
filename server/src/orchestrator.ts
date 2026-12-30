@@ -59,7 +59,10 @@ export class AgentOrchestrator {
   }
 
   private pump() {
-    if (this.stopped || this.running || !this.provider.isConfigured) return;
+    if (this.stopped || this.running) return;
+    // A lease can expire long after startup (crash followed by a quick restart), so check on every idle tick.
+    this.store.recoverExpiredTasks();
+    if (!this.provider.isConfigured) return;
     this.running = this.processNextTask().finally(() => {
       this.running = undefined;
     });
@@ -90,6 +93,7 @@ export class AgentOrchestrator {
     try {
       const result = await agent.handler(this.provider, {
         task,
+        parentTask: task.parentTaskId ? this.store.getTask(task.parentTaskId) : null,
         officeContext: this.store.getManagerContext(),
         permissions,
         allowedDelegateIds: permissions.includes("request:delegation")

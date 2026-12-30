@@ -12,7 +12,8 @@
     "build": "npm run typecheck && vite build --config web/vite.config.ts",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
     "test": "tsx --test server/test/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify:step1": "tsx server/scripts/verify-step1.ts"
   },
   "dependencies": {
     "express": "^5.1.0",

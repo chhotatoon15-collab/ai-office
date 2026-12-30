@@ -4,6 +4,7 @@ import { AIProvider, AIProviderError, ProviderNotConfiguredError, askManager } f
 import { getAgent } from "./agent-registry.js";
 import { AgentOrchestrator } from "./orchestrator.js";
 import { employees } from "./employees.js";
+import { registerAuth } from "./auth.js";
 import { registerExtendedRoutes } from "./routes.js";
 import { StorageManager, TokenCipher } from "./security.js";
 import { SocialService } from "./social.js";
@@ -35,6 +36,8 @@ export function createApp(options: {
   storage?: StorageManager;
   social?: SocialService;
   voiceEngine?: VoiceEngine;
+  adminPassword?: string;
+  secureCookies?: boolean;
 }) {
   const app = express();
   const provider = options.provider ?? new AIProvider(options.ai ?? {});
@@ -43,6 +46,8 @@ export function createApp(options: {
   const social = options.social ?? new SocialService({ db: options.store.db, cipher });
   const voiceEngine = options.voiceEngine ?? new VoiceEngine();
   app.disable("x-powered-by");
+  // Auth runs before body parsing so anonymous requests never get a large body buffered.
+  registerAuth(app, { db: options.store.db, password: options.adminPassword, secureCookies: options.secureCookies });
   app.use(express.json({ limit: maxBodyBytes }));
 
   app.get("/api/health", (_req, res) => {

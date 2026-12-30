@@ -82,6 +82,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (response.status === 401) window.dispatchEvent(new Event("aquantix:unauthorized"));
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`);
   return data;
 }

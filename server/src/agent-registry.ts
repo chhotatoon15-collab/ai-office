@@ -40,6 +40,14 @@ Use an empty delegations array unless another specialist is genuinely needed. Do
           priority: context.task.priority,
           attempt: context.task.attemptCount,
         },
+        parentTask: context.parentTask
+          ? {
+              employeeId: context.parentTask.employeeId,
+              title: context.parentTask.title,
+              description: context.parentTask.description,
+              result: context.parentTask.output?.result ?? null,
+            }
+          : null,
         verifiedOfficeContext: context.officeContext,
         permissions: context.permissions,
         allowedDelegateIds: context.allowedDelegateIds,

@@ -17,6 +17,7 @@ export type AgentResult = {
 
 export type AgentExecutionContext = {
   task: Task;
+  parentTask?: Task | null;
   officeContext: unknown;
   permissions: string[];
   allowedDelegateIds: string[];
