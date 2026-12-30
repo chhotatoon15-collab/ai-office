@@ -456,6 +456,10 @@ Return ONLY JSON:
     const allowed = new Set(["siya", "aditi", "kabir", "meera"]);
     const createdTasks = [];
     const existingIds = JSON.parse((plan.assigned_task_ids_json as string) || "[]") as string[];
+    if (existingIds.length) {
+      res.status(409).json({ error: "Tasks for this plan have already been assigned.", code: "already_assigned" });
+      return;
+    }
     for (const item of items.slice(0, 12)) {
       const target = item.assignedTo && allowed.has(item.assignedTo) ? item.assignedTo : "aditi";
       const task = store.createTask({
@@ -978,11 +982,11 @@ Return ONLY JSON:
       at: now,
     });
     db.prepare(`
-      UPDATE community_comments SET draft_reply = ?, status = 'replied', reply_history_json = ?, updated_at = ?
+      UPDATE community_comments SET draft_reply = ?, status = 'drafted', reply_history_json = ?, updated_at = ?
       WHERE id = ?
     `).run(replyText, JSON.stringify(history), now, req.params.id);
     recordAudit(db, humanApproved ? "user" : "rohan", "comment_reply_saved", "community_comment", req.params.id, { humanApproved, externalPosted });
-    res.json({ id: req.params.id, status: "replied", externalPosted, replyHistory: history });
+    res.json({ id: req.params.id, status: "drafted", externalPosted, replyHistory: history });
   });
 
   // =========================================================
@@ -1129,6 +1133,10 @@ Return ONLY JSON:
       res.status(400).json({ error: "Explicit user confirmation is required before approving external publishing." });
       return;
     }
+    if (job.status !== "draft" && job.status !== "pending_approval") {
+      res.status(409).json({ error: `A job in "${job.status}" state cannot be approved.` });
+      return;
+    }
     const now = new Date().toISOString();
     const nextStatus = job.scheduled_at ? "scheduled" : "approved";
     db.prepare(`
@@ -1173,10 +1181,10 @@ Return ONLY JSON:
     const now = new Date().toISOString();
     const result = db.prepare(`
       UPDATE publishing_jobs SET status = 'approved', error_details = NULL, updated_at = ?
-      WHERE id = ? AND status = 'failed'
+      WHERE id = ? AND status = 'failed' AND attempt_count < max_attempts
     `).run(now, req.params.id);
     if (result.changes === 0) {
-      res.status(409).json({ error: "Only failed publishing jobs can be queued for retry." });
+      res.status(409).json({ error: "Only failed publishing jobs with attempts remaining can be queued for retry." });
       return;
     }
     recordAudit(db, "user", "publishing_job_retry", "publishing_job", req.params.id);

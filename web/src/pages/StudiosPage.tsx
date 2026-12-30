@@ -673,7 +673,7 @@ function CommunityCenter() {
                 <span className="chip chip-info">{c.category}</span>
                 <span className="chip">{c.language}</span>
                 {c.requiresApproval && <span className="chip chip-danger">Human approval required ({c.sensitivity})</span>}
-                <span className={`chip ${c.status === "replied" ? "chip-good" : "chip-warn"}`}>{c.status}</span>
+                <span className={`chip ${c.status === "replied" ? "chip-good" : "chip-warn"}`}>{c.status === "drafted" ? "reply saved · not posted" : c.status}</span>
               </div>
               <p style={{ margin: "6px 0", color: "#e6eef9" }}><strong>{c.authorName}:</strong> {c.text}</p>
               <input

@@ -296,6 +296,8 @@ export async function endMeetingWithIntelligence(
 ) {
   const meeting = getMeeting(store.db, meetingId);
   if (!meeting) throw new Error("Meeting not found.");
+  // Ending again must not overwrite the summary or reset approved action items.
+  if (meeting.status === "ended") return meeting;
   const now = new Date();
   const startedMs = meeting.startedAt ? Date.parse(meeting.startedAt) : now.getTime();
   const durationSeconds = Math.max(0, Math.round((now.getTime() - startedMs) / 1000));
@@ -353,7 +355,7 @@ NEVER invent action items or decisions that were not explicitly discussed and ag
     UPDATE meetings SET status = 'ended', ended_at = ?, duration_seconds = ?,
       summary = ?, decisions_json = ?, action_items_json = ?,
       unresolved_issues_json = ?, employee_reports_json = ?
-    WHERE id = ?
+    WHERE id = ? AND status != 'ended'
   `).run(
     now.toISOString(), durationSeconds, summary,
     JSON.stringify(decisions), JSON.stringify(actionItems),

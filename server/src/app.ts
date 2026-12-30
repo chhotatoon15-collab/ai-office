@@ -370,7 +370,11 @@ Write a ${reportType} office report using only the verified task and employee da
       return;
     }
     if (error instanceof Error && error.message.includes("request entity too large")) {
-      res.status(413).json({ error: "Request body exceeds the 1 MB limit." });
+      res.status(413).json({ error: "Request body is too large." });
+      return;
+    }
+    if (error instanceof AIProviderError || error instanceof ProviderNotConfiguredError) {
+      sendAIError(res, error);
       return;
     }
     console.error("Unhandled API error:", error instanceof Error ? error.message : "unknown");
